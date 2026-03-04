@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kanban Board</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f5f5f7;
+      min-height: 100vh;
+      transition: background 0.25s;
+    }
+    body.dark { background: #0a0a0b; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+    body.dark ::-webkit-scrollbar-thumb { background: #2a2a2d; }
+
+    /* ── Navbar ── */
+    .navbar {
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(16px);
+      background: rgba(255,255,255,0.78);
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+      height: 56px; display: flex; align-items: center;
+    }
+    body.dark .navbar { background: rgba(10,10,11,0.82); border-bottom-color: #1a1a1d; }
+    .navbar-inner {
+      max-width: 1100px; margin: 0 auto; padding: 0 24px;
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 26px; height: 26px; background: #7c3aed; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(124,58,237,0.35);
+    }
+    .logo-title { font-size: 15px; font-weight: 700; color: #111; letter-spacing: -0.3px; }
+    body.dark .logo-title { color: #fff; }
+    .logo-sub { font-size: 12px; color: #aaa; margin-left: 2px; }
+    body.dark .logo-sub { color: #444; }
+    .theme-btn {
+      width: 32px; height: 32px; border: none; background: none; cursor: pointer;
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      color: #6b7280; transition: background 0.15s, color 0.15s;
+    }
+    .theme-btn:hover { background: #f3f4f6; }
+    body.dark .theme-btn { color: #9ca3af; }
+    body.dark .theme-btn:hover { background: #1a1a1d; }
+
+    /* ── Board ── */
+    .board { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+    .board-hd { margin-bottom: 28px; }
+    .board-title { font-size: 20px; font-weight: 700; color: #111; }
+    body.dark .board-title { color: #fff; }
+    .board-date { font-size: 13px; color: #aaa; margin-top: 4px; }
+    body.dark .board-date { color: #444; }
+    .columns { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding-bottom: 24px; }
+
+    /* ── Column ── */
+    .column {
+      width: 300px; min-width: 280px; border-radius: 16px;
+      background: #f9fafb; border: 1px solid rgba(0,0,0,0.08);
+      display: flex; flex-direction: column; flex-shrink: 0;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    body.dark .column { background: #111113; border-color: #222225; }
+    .column.drop-over { border-color: #a78bfa; box-shadow: 0 0 0 2px rgba(167,139,250,0.25); }
+
+    .col-header { display: flex; align-items: center; gap: 8px; padding: 14px 16px; }
+    .col-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .col-icon { display: flex; align-items: center; }
+    .col-title { font-size: 13px; font-weight: 600; }
+    .col-badge {
+      margin-left: auto; font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 99px;
+    }
+
+    /* ── Task list ── */
+    .task-list {
+      flex: 1; display: flex; flex-direction: column; gap: 8px;
+      padding: 0 12px 8px; min-height: 100px; max-height: 60vh; overflow-y: auto;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 40px 16px; gap: 10px;
+      pointer-events: none;
+    }
+    .empty-icon { color: #e5e7eb; }
+    body.dark .empty-icon { color: #2a2a2d; }
+    .empty-text { font-size: 12px; color: #d1d5db; text-align: center; }
+    body.dark .empty-text { color: #3a3a3d; }
+
+    /* ── Drop line ── */
+    .drop-line {
+      height: 2px; background: #7c3aed; border-radius: 2px;
+      margin: 0 4px; flex-shrink: 0;
+      animation: fade-in 0.1s ease;
+    }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+      cursor: default;
+      transition: box-shadow 0.18s;
+      user-select: none;
+      animation: slide-in 0.15s ease;
+    }
+    @keyframes slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    body.dark .card { background: #1c1c1f; border-color: #2c2c30; box-shadow: none; }
+    .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.11); }
+    body.dark .card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.35); }
+    .card.dragging { opacity: 0.35; }
+    .card.is-done { opacity: 0.65; }
+
+    /* ── Card top bar ── */
+    .card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+
+    /* Checkbox */
+    .checkbox-btn {
+      width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid #d1d5db; background: transparent; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    body.dark .checkbox-btn { border-color: #4b4b50; }
+    .checkbox-btn:hover { border-color: #22c55e; background: rgba(34,197,94,0.08); }
+    .checkbox-btn.checked { background: #22c55e; border-color: #22c55e; }
+    .checkbox-btn.checked:hover { background: #f59e0b; border-color: #f59e0b; }
+
+    /* Drag handle */
+    .drag-handle {
+      cursor: grab; color: #e5e7eb; background: none; border: none;
+      padding: 0; display: flex; align-items: center; flex-shrink: 0;
+      transition: color 0.15s;
+    }
+    .drag-handle:hover { color: #9ca3af; }
+    body.dark .drag-handle { color: #3a3a3d; }
+    body.dark .drag-handle:hover { color: #6b6b70; }
+    .drag-handle:active { cursor: grabbing; }
+
+    /* Priority badge */
+    .p-badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+      cursor: pointer; border: none; display: flex; align-items: center; gap: 4px;
+      transition: opacity 0.15s;
+    }
+    .p-badge:hover { opacity: 0.8; }
+    .p-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .p-high  { background: rgba(239,68,68,0.1);  color: #dc2626; }
+    .p-med   { background: rgba(245,158,11,0.1); color: #d97706; }
+    .p-low   { background: rgba(14,165,233,0.1); color: #0284c7; }
+    body.dark .p-high { background: rgba(239,68,68,0.15);  color: #f87171; }
+    body.dark .p-med  { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    body.dark .p-low  { background: rgba(14,165,233,0.15); color: #38bdf8; }
+    .dot-high { background: #ef4444; }
+    .dot-med  { background: #f59e0b; }
+    .dot-low  { background: #0ea5e9; }
+
+    /* Delete button */
+    .del-btn {
+      margin-left: auto; background: none; border: none; cursor: pointer;
+      color: #e5e7eb; padding: 2px; border-radius: 4px;
+      display: flex; align-items: center; opacity: 0; transition: color 0.15s, opacity 0.15s;
+    }
+    body.dark .del-btn { color: #3a3a3d; }
+    .card:hover .del-btn { opacity: 1; }
+    .del-btn:hover { color: #ef4444 !important; }
+
+    /* Card content */
+    .card-text {
+      font-size: 14px; line-height: 1.55; color: #0f172a;
+      word-break: break-word;
+    }
+    body.dark .card-text { color: #d1d5db; }
+    .card-text.done { text-decoration: line-through; color: #9ca3af; }
+    body.dark .card-text.done { color: #4b4b50; }
+
+    textarea.card-edit {
+      width: 100%; background: transparent; border: none;
+      border-bottom: 2px solid #7c3aed; outline: none;
+      font-size: 14px; line-height: 1.55; color: #0f172a;
+      resize: none; padding-bottom: 4px; font-family: inherit;
+    }
+    body.dark textarea.card-edit { color: #e5e5e5; }
+
+    /* Card footer */
+    .card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+    .card-date { font-size: 11px; color: #d1d5db; }
+    body.dark .card-date { color: #3a3a3d; }
+    .restore-hint { font-size: 10px; color: #d1d5db; display: flex; align-items: center; gap: 3px; }
+    body.dark .restore-hint { color: #3a3a3d; }
+
+    /* ── Add area ── */
+    .add-area { padding: 0 12px 12px; }
+    .add-btn {
+      width: 100%; display: flex; align-items: center; gap: 8px;
+      font-size: 13px; background: none; border: none; cursor: pointer;
+      padding: 8px; border-radius: 10px; color: #d1d5db;
+      transition: color 0.15s, background 0.15s;
+    }
+    body.dark .add-btn { color: #3a3a3d; }
+    .add-btn:hover { color: #7c3aed; background: rgba(124,58,237,0.05); }
+    body.dark .add-btn:hover { color: #a78bfa; background: rgba(124,58,237,0.06); }
+
+    .add-form {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      animation: slide-in 0.14s ease;
+    }
+    body.dark .add-form { background: #1c1c1f; border-color: #2c2c30; }
+
+    input.add-input {
+      width: 100%; background: transparent; border: none; outline: none;
+      font-size: 14px; color: #111; font-family: inherit;
+    }
+    body.dark input.add-input { color: #e5e5e5; }
+    input.add-input::placeholder { color: #d1d5db; }
+    body.dark input.add-input::placeholder { color: #3a3a3d; }
+
+    .add-bottom { display: flex; align-items: center; gap: 6px; }
+    .p-toggle { display: flex; gap: 4px; }
+    .p-toggle-btn {
+      font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+      border: none; cursor: pointer; background: transparent; color: #9ca3af;
+      transition: all 0.15s;
+    }
+    body.dark .p-toggle-btn { color: #4b4b50; }
+    .p-toggle-btn.on-high   { background: rgba(239,68,68,0.1);  color: #dc2626; box-shadow: 0 0 0 1.5px #dc2626; }
+    .p-toggle-btn.on-med    { background: rgba(245,158,11,0.1); color: #d97706; box-shadow: 0 0 0 1.5px #d97706; }
+    .p-toggle-btn.on-low    { background: rgba(14,165,233,0.1); color: #0284c7; box-shadow: 0 0 0 1.5px #0284c7; }
+
+    .submit-btn {
+      margin-left: auto; background: #7c3aed; color: #fff; border: none;
+      border-radius: 8px; padding: 4px 14px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .submit-btn:hover { background: #6d28d9; }
+    .cancel-btn {
+      background: none; border: none; cursor: pointer; color: #d1d5db;
+      display: flex; align-items: center; transition: color 0.15s;
+    }
+    body.dark .cancel-btn { color: #3a3a3d; }
+    .cancel-btn:hover { color: #6b7280; }
+
+    /* ── Clear done ── */
+    .clear-btn {
+      width: 100%; display: flex; align-items: center; justify-content: center;
+      gap: 6px; font-size: 12px; background: none; border: none; cursor: pointer;
+      padding: 8px; border-radius: 10px; color: #d1d5db;
+      transition: color 0.15s, background 0.15s; margin-bottom: 4px;
+    }
+    body.dark .clear-btn { color: #3a3a3d; }
+    .clear-btn:hover { color: #ef4444; background: rgba(239,68,68,0.05); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    /* ── Inline SVG Icons ────────────────────────────────────────────── */
+    const Ic = ({ size = 16, sw = 2, children }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    );
+    const IcMoon    = ({ s=16 }) => <Ic size={s}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></Ic>;
+    const IcSun     = ({ s=16 }) => <Ic size={s}><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></Ic>;
+    const IcPlus    = ({ s=15 }) => <Ic size={s}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></Ic>;
+    const IcX       = ({ s=14 }) => <Ic size={s}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></Ic>;
+    const IcCheck   = ({ s=9  }) => <Ic size={s} sw={3}><polyline points="20 6 9 17 4 12"/></Ic>;
+    const IcTrash   = ({ s=12 }) => <Ic size={s}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4h8v2"/></Ic>;
+    const IcInbox   = ({ s=28 }) => <Ic size={s} sw={1.5}><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></Ic>;
+    const IcRotate  = ({ s=10 }) => <Ic size={s}><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.7"/></Ic>;
+    const IcGrip    = ({ s=15 }) => (
+      <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/>
+        <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+        <circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/>
+      </svg>
+    );
+    const IcBoard   = ({ s=14 }) => <Ic size={s}><rect x="9" y="2" width="6" height="4" rx="1" fill="none"/><path d="M17 4h1a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></Ic>;
+    const IcLoader  = ({ s=14 }) => <Ic size={s}><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></Ic>;
+    const IcCircleCheck = ({ s=14 }) => <Ic size={s}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></Ic>;
+
+    /* ── Constants ───────────────────────────────────────────────────── */
+    const COLS = [
+      { id: 'todo',       title: '할 일'   },
+      { id: 'inprogress', title: '진행 중' },
+      { id: 'done',       title: '완료'    },
+    ];
+
+    const COL_META = {
+      todo:       { dot: '#8b5cf6', color: '#7c3aed', badgeBg: 'rgba(124,58,237,0.08)',  icon: <IcBoard s={14} />,       empty: '새 할일을 추가해보세요'   },
+      inprogress: { dot: '#f59e0b', color: '#d97706', badgeBg: 'rgba(245,158,11,0.08)',  icon: <IcLoader s={14} />,      empty: '진행 중인 작업이 없어요' },
+      done:       { dot: '#22c55e', color: '#16a34a', badgeBg: 'rgba(34,197,94,0.08)',   icon: <IcCircleCheck s={14} />, empty: '완료된 작업이 없어요'     },
+    };
+
+    const PRIO = {
+      high:   { label: '높음', badge: 'p-high', dot: 'dot-high' },
+      medium: { label: '중간', badge: 'p-med',  dot: 'dot-med'  },
+      low:    { label: '낮음', badge: 'p-low',  dot: 'dot-low'  },
+    };
+
+    /* ── Card component ──────────────────────────────────────────────── */
+    function Card({ task, onDelete, onUpdate, onCheck, draggingId, dropTarget,
+                    onDragStart, onDragOver, onDrop, onDragEnd }) {
+      const [editing, setEditing]     = useState(false);
+      const [editVal, setEditVal]     = useState(task.content);
+      const taRef                     = useRef(null);
+
+      const isDragging = draggingId === task.id;
+      const isDone     = task.columnId === 'done';
+      const showBefore = dropTarget?.id === task.id && dropTarget?.pos === 'before' && draggingId;
+      const showAfter  = dropTarget?.id === task.id && dropTarget?.pos === 'after'  && draggingId;
+      const p          = PRIO[task.priority] || PRIO.medium;
+
+      useEffect(() => { if (editing) taRef.current?.focus(); }, [editing]);
+
+      const saveEdit = () => {
+        const v = editVal.trim();
+        if (v && v !== task.content) onUpdate(task.id, { content: v });
+        else setEditVal(task.content);
+        setEditing(false);
+      };
+
+      const cyclePrio = (e) => {
+        e.stopPropagation();
+        const cycle = ['high', 'medium', 'low'];
+        onUpdate(task.id, { priority: cycle[(cycle.indexOf(task.priority) + 1) % 3] });
+      };
+
+      return (
+        <>
+          {showBefore && <div className="drop-line" />}
+
+          <div
+            draggable={!editing}
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/plain', task.id);
+              e.dataTransfer.effectAllowed = 'move';
+              setTimeout(() => onDragStart(task.id), 0);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+              onDragOver({ id: task.id, type: 'card', pos });
+            }}
+            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDrop(); }}
+            onDragEnd={onDragEnd}
+            className={`card${isDragging ? ' dragging' : ''}${isDone ? ' is-done' : ''}`}
+          >
+            {/* Top bar */}
+            <div className="card-top">
+              {/* Checkbox / Restore */}
+              <button
+                className={`checkbox-btn${isDone ? ' checked' : ''}`}
+                onClick={(e) => { e.stopPropagation(); onCheck(task.id); }}
+                title={isDone ? '할 일로 복구' : '완료로 이동'}
+              >
+                {isDone && <IcCheck s={9} />}
+              </button>
+
+              {/* Drag handle */}
+              <button className="drag-handle" onClick={(e) => e.stopPropagation()}>
+                <IcGrip s={15} />
+              </button>
+
+              {/* Priority */}
+              <button className={`p-badge ${p.badge}`} onClick={cyclePrio} title="클릭하여 우선순위 변경">
+                <span className={`p-dot ${p.dot}`} />
+                {p.label}
+              </button>
+
+              {/* Delete */}
+              <button className="del-btn" onClick={(e) => { e.stopPropagation(); onDelete(task.id); }}>
+                <IcX s={14} />
+              </button>
+            </div>
+
+            {/* Content */}
+            {editing ? (
+              <textarea
+                ref={taRef}
+                className="card-edit"
+                value={editVal}
+                rows={2}
+                onChange={(e) => setEditVal(e.target.value)}
+                onBlur={saveEdit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+                  if (e.key === 'Escape') { setEditVal(task.content); setEditing(false); }
+                }}
+              />
+            ) : (
+              <div
+                className={`card-text${isDone ? ' done' : ''}`}
+                onDoubleClick={() => !isDone && setEditing(true)}
+                title={isDone ? '' : '더블클릭하여 편집'}
+              >
+                {task.content}
+              </div>
+            )}
+
+            {/* Footer */}
+            <div className="card-foot">
+              <span className="card-date">
+                {new Date(task.createdAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
+              </span>
+              {isDone && (
+                <span className="restore-hint"><IcRotate s={10} /> 복구</span>
+              )}
+            </div>
+          </div>
+
+          {showAfter && <div className="drop-line" />}
+        </>
+      );
+    }
+
+    /* ── Column component ────────────────────────────────────────────── */
+    function Column({ col, tasks, onAdd, onDelete, onUpdate, onCheck, onClearDone,
+                      draggingId, dropTarget, onDragStart, onDragOver, onDrop, onDragEnd }) {
+      const [showForm, setShowForm] = useState(false);
+      const [inputVal, setInputVal] = useState('');
+      const [prio,     setPrio]     = useState('medium');
+      const inputRef                = useRef(null);
+      const meta                    = COL_META[col.id];
+      const isDropOver              = dropTarget?.id === col.id && dropTarget?.type === 'col' && draggingId;
+
+      useEffect(() => { if (showForm) inputRef.current?.focus(); }, [showForm]);
+
+      const submit = () => {
+        const v = inputVal.trim();
+        if (!v) return;
+        onAdd(col.id, v, prio);
+        setInputVal('');
+        setShowForm(false);
+      };
+
+      return (
+        <div
+          className={`column${isDropOver ? ' drop-over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); onDragOver({ id: col.id, type: 'col' }); }}
+          onDrop={(e) => { e.preventDefault(); onDrop(); }}
+          onDragEnd={onDragEnd}
+        >
+          {/* Header */}
+          <div className="col-header">
+            <span className="col-dot" style={{ background: meta.dot }} />
+            <span className="col-icon" style={{ color: meta.color }}>{meta.icon}</span>
+            <span className="col-title" style={{ color: meta.color }}>{col.title}</span>
+            <span className="col-badge" style={{ background: meta.badgeBg, color: meta.color }}>
+              {tasks.length}
+            </span>
+          </div>
+
+          {/* Task list */}
+          <div className="task-list">
+            {tasks.length === 0 ? (
+              <div className="empty">
+                <span className="empty-icon"><IcInbox s={28} /></span>
+                <p className="empty-text">{meta.empty}</p>
+              </div>
+            ) : (
+              tasks.map((task) => (
+                <Card
+                  key={task.id}
+                  task={task}
+                  onDelete={onDelete}
+                  onUpdate={onUpdate}
+                  onCheck={onCheck}
+                  draggingId={draggingId}
+                  dropTarget={dropTarget}
+                  onDragStart={onDragStart}
+                  onDragOver={onDragOver}
+                  onDrop={onDrop}
+                  onDragEnd={onDragEnd}
+                />
+              ))
+            )}
+          </div>
+
+          {/* Add area */}
+          <div className="add-area">
+            {showForm ? (
+              <div className="add-form">
+                <input
+                  ref={inputRef}
+                  className="add-input"
+                  value={inputVal}
+                  maxLength={200}
+                  placeholder="할일 입력..."
+                  onChange={(e) => setInputVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') submit();
+                    if (e.key === 'Escape') { setInputVal(''); setShowForm(false); }
+                  }}
+                />
+                <div className="add-bottom">
+                  <div className="p-toggle">
+                    {['high', 'medium', 'low'].map((p) => (
+                      <button
+                        key={p}
+                        className={`p-toggle-btn${prio === p ? ` on-${p === 'medium' ? 'med' : p}` : ''}`}
+                        onClick={() => setPrio(p)}
+                      >
+                        {p === 'high' ? '높음' : p === 'medium' ? '중간' : '낮음'}
+                      </button>
+                    ))}
+                  </div>
+                  <button className="submit-btn" onClick={submit}>추가</button>
+                  <button className="cancel-btn" onClick={() => { setInputVal(''); setShowForm(false); }}>
+                    <IcX s={14} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="add-btn" onClick={() => setShowForm(true)}>
+                <IcPlus s={15} /> 할일 추가
+              </button>
+            )}
+          </div>
+
+          {/* Clear done */}
+          {col.id === 'done' && tasks.length > 0 && (
+            <div className="add-area" style={{ paddingTop: 0 }}>
+              <button className="clear-btn" onClick={onClearDone}>
+                <IcTrash s={12} /> 완료 항목 전체 삭제
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ── App (main) ──────────────────────────────────────────────────── */
+    function App() {
+      const [tasks,    setTasks]    = useState([]);
+      const [isDark,   setIsDark]   = useState(false);
+      const [dragging, setDragging] = useState(null);   // task id
+      const [dropTgt,  setDropTgt]  = useState(null);   // {id, type, pos?}
+
+      // refs so event handlers never get stale closures
+      const draggingRef = useRef(null);
+      const dropTgtRef  = useRef(null);
+
+      /* Persist */
+      useEffect(() => {
+        const saved = localStorage.getItem('kanban-tasks');
+        if (saved) { try { setTasks(JSON.parse(saved)); } catch {} }
+        const theme = localStorage.getItem('kanban-theme');
+        const dark  = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        setIsDark(dark);
+        document.body.classList.toggle('dark', dark);
+      }, []);
+
+      useEffect(() => {
+        localStorage.setItem('kanban-tasks', JSON.stringify(tasks));
+      }, [tasks]);
+
+      const toggleTheme = () => {
+        setIsDark((prev) => {
+          const next = !prev;
+          document.body.classList.toggle('dark', next);
+          localStorage.setItem('kanban-theme', next ? 'dark' : 'light');
+          return next;
+        });
+      };
+
+      /* DnD handlers */
+      const handleDragStart = (id) => {
+        draggingRef.current = id;
+        setDragging(id);
+        setDropTgt(null);
+        dropTgtRef.current = null;
+      };
+
+      const handleDragOver = (target) => {
+        const prev = dropTgtRef.current;
+        if (prev?.id === target?.id && prev?.pos === target?.pos && prev?.type === target?.type) return;
+        dropTgtRef.current = target;
+        setDropTgt({ ...target });
+      };
+
+      const handleDrop = () => {
+        const taskId = draggingRef.current;
+        const target = dropTgtRef.current;
+
+        if (taskId && target) {
+          setTasks((prev) => {
+            const task = prev.find((t) => t.id === taskId);
+            if (!task) return prev;
+
+            if (target.type === 'col') {
+              // Append to end of target column
+              const rest = prev.filter((t) => t.id !== taskId);
+              return [...rest, { ...task, columnId: target.id }];
+            }
+
+            if (target.type === 'card') {
+              const tgt = prev.find((t) => t.id === target.id);
+              if (!tgt || tgt.id === taskId) return prev;
+              const rest    = prev.filter((t) => t.id !== taskId);
+              const tgtIdx  = rest.findIndex((t) => t.id === target.id);
+              const insIdx  = target.pos === 'after' ? tgtIdx + 1 : tgtIdx;
+              const result  = [...rest];
+              result.splice(insIdx, 0, { ...task, columnId: tgt.columnId });
+              return result;
+            }
+
+            return prev;
+          });
+        }
+
+        draggingRef.current = null;
+        dropTgtRef.current  = null;
+        setDragging(null);
+        setDropTgt(null);
+      };
+
+      const handleDragEnd = () => {
+        draggingRef.current = null;
+        dropTgtRef.current  = null;
+        setDragging(null);
+        setDropTgt(null);
+      };
+
+      /* Task CRUD */
+      const addTask = (colId, content, priority) => {
+        setTasks((prev) => [...prev, {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          content, priority, columnId: colId, createdAt: Date.now(),
+        }]);
+      };
+
+      const deleteTask = (id) => setTasks((prev) => prev.filter((t) => t.id !== id));
+
+      const updateTask = (id, updates) =>
+        setTasks((prev) => prev.map((t) => t.id === id ? { ...t, ...updates } : t));
+
+      const checkTask = (id) =>
+        setTasks((prev) => prev.map((t) =>
+          t.id === id ? { ...t, columnId: t.columnId === 'done' ? 'todo' : 'done' } : t
+        ));
+
+      const clearDone = () => setTasks((prev) => prev.filter((t) => t.columnId !== 'done'));
+
+      const totalDone = tasks.filter((t) => t.columnId === 'done').length;
+
+      return (
+        <div>
+          {/* Navbar */}
+          <nav className="navbar">
+            <div className="navbar-inner">
+              <div className="logo">
+                <div className="logo-icon">
+                  <IcBoard s={14} />
+                </div>
+                <span className="logo-title">Kanban</span>
+                {tasks.length > 0 && (
+                  <span className="logo-sub">{tasks.length}개 · {totalDone}개 완료</span>
+                )}
+              </div>
+              <button className="theme-btn" onClick={toggleTheme} title={isDark ? '라이트 모드' : '다크 모드'}>
+                {isDark ? <IcSun s={16} /> : <IcMoon s={16} />}
+              </button>
+            </div>
+          </nav>
+
+          {/* Board */}
+          <div className="board">
+            <div className="board-hd">
+              <h1 className="board-title">내 보드</h1>
+              <p className="board-date">
+                {new Date().toLocaleDateString('ko-KR', {
+                  year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+                })}
+              </p>
+            </div>
+
+            <div className="columns">
+              {COLS.map((col) => (
+                <Column
+                  key={col.id}
+                  col={col}
+                  tasks={tasks.filter((t) => t.columnId === col.id)}
+                  onAdd={addTask}
+                  onDelete={deleteTask}
+                  onUpdate={updateTask}
+                  onCheck={checkTask}
+                  onClearDone={col.id === 'done' ? clearDone : undefined}
+                  draggingId={dragging}
+                  dropTarget={dropTgt}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  onDragEnd={handleDragEnd}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

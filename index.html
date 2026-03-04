@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>할일 목록</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>할일 목록</h1>
+      <p class="date" id="today-date"></p>
+    </header>
+
+    <div class="input-area">
+      <input
+        type="text"
+        id="todo-input"
+        placeholder="새 할일을 입력하세요..."
+        maxlength="100"
+      />
+      <button id="add-btn">추가</button>
+    </div>
+
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">전체</button>
+      <button class="filter-btn" data-filter="active">진행 중</button>
+      <button class="filter-btn" data-filter="done">완료</button>
+    </div>
+
+    <ul id="todo-list"></ul>
+
+    <footer>
+      <span id="count-text"></span>
+      <button id="clear-done-btn">완료 항목 삭제</button>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Thin custom scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #2a2a2d;
+}
+
+/* Select option colors for dark mode */
+select option {
+  background: #ffffff;
+  color: #111111;
+}
+.dark select option {
+  background: #1c1c1f;
+  color: #e5e5e5;
+}
